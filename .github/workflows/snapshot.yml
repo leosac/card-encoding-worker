@@ -1,0 +1,26 @@
+name: Snapshot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+
+jobs:
+  snapshot:
+    uses: leosac/github-actions/.github/workflows/prerelease.yml@main
+    secrets: inherit
+    with:
+      channel: snapshot
+      runner: windows-latest
+      dotnet-version: '10.0.x'
+      solution: CredentialProvisioning.Encoding.sln
+      package-path: CredentialProvisioning.Encoding.Worker.Contracts/bin/Release/*.nupkg
+      installers: >-
+        [{"name":"encoding-worker","project":"CredentialProvisioning.Encoding.Worker.Setup/CredentialProvisioning.Encoding.Worker.Setup.wixproj","properties":{"Platform":"x64","Version":"{version}","OutputName":"CredentialProvisioning.Encoding.Worker.Setup-{version}"}}]
+      ftp-targets: >-
+        [{"pattern":"CredentialProvisioning.Encoding.Worker.Setup-*.msi","directory":"/"}]
+      docker: true
+      docker-image: leosac/leosac-card-encoding-worker

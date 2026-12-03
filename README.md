@@ -23,6 +23,14 @@ It can be used as a standalone microservice and is maintained/distributed as a c
  * Install latest MSI package
  * Start Leosac.EncodingWorker service (Leosac Credential Provisioning Encoding Worker Service)
 
+## Manual snapshots
+
+Once the Snapshot workflow is present on the default branch, run it from GitHub Actions and select the branch to build. It generates a version such as `1.2.1-snapshot.20261203.57`, publishes the contracts package to GitHub Packages, and pushes `leosac/leosac-card-encoding-worker:<version>` to Docker Hub. It does not update the `snapshot` or `latest` Docker tags, publish to nuget.org, or create a GitHub Release. The signed MSI is available as a workflow artifact; its filename includes the snapshot version, while its Windows Installer product version remains the numeric `ProductReleaseVersion` from the selected branch.
+
+Publishing uses the `publish` environment; configure its approval and branch protection rules, allowing the branches from which snapshots may be published. Configure its `DOCKERHUB_USERNAME` variable and `DOCKERHUB_TOKEN` secret, and a Windows signing runner labelled `leosac-signing` with the Leosac certificate. Docker publication runs independently of the .NET build and signing, and the NuGet, FTP, and Docker jobs have separate environment approvals.
+
+The signed MSI is also uploaded over FTPS to `/snapshots` beneath the FTP user's root directory. Configure `FTP_HOST` and `FTP_USERNAME` as `publish` environment variables, `FTP_PASSWORD` as an environment secret, and optionally `FTP_PORT` as an environment variable (default 21).
+
 # Configuration
 Configuration is done through appsettings.json file and environment specific appsettings.Production.json file which would override settings if defined.
 
