@@ -5,7 +5,7 @@ on:
     branches: ['**']
     tags: ['**']
   pull_request:
-    branches: [ master, develop ]
+    branches: [ main, develop ]
 
 permissions:
   contents: read
@@ -20,3 +20,5 @@ jobs:
       dotnet-version: '10.0.x'
       solution: CredentialProvisioning.Encoding.sln
       package-path: CredentialProvisioning.Encoding.Worker.Contracts/bin/Release/*.nupkg
+      installers: >-
+        [{"name":"encoding-worker","project":"CredentialProvisioning.Encoding.Worker.Setup/CredentialProvisioning.Encoding.Worker.Setup.wixproj","properties":{"Platform":"x64"}}]
