@@ -17,7 +17,7 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
                     var rawcsn = chip.getChipIdentifier();
                     if (rawcsn == null || rawcsn.Count < 1)
                     {
-                        if (llacardCtx.LLADeviceContext.ReaderUnit is LibLogicalAccess.Reader.PCSCReaderUnit pcscReader)
+                        if (llacardCtx.LLADeviceContext?.ReaderUnit is LibLogicalAccess.Reader.PCSCReaderUnit pcscReader)
                         {
                             rawcsn = pcscReader.getCardSerialNumber();
                             chip.setChipIdentifier(rawcsn);

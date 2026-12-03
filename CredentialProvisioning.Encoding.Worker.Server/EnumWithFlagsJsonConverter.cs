@@ -60,7 +60,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                             if (reader.TokenType == JsonTokenType.EndArray)
                                 break;
                             var stringValue = reader.GetString();
-                            if (_stringToEnum.TryGetValue(stringValue, out var _enumValue))
+                            if (stringValue != null && _stringToEnum.TryGetValue(stringValue, out var _enumValue))
                             {
                                 ret = Or(ret, _enumValue);
                             }

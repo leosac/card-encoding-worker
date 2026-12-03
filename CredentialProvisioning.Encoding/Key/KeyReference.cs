@@ -8,7 +8,7 @@
         /// <summary>
         /// The key identifier.
         /// </summary>
-        public string KeyId { get; set; }
+        public string KeyId { get; set; } = string.Empty;
 
         /// <summary>
         /// Optional key diversification.

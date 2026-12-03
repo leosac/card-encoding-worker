@@ -12,7 +12,7 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
             HandleBuffer(cardCtx, [.. data]);
         }
 
-        private void SyncFormatWithCredentialData(Format format, IDictionary<string, object> credentialData)
+        private void SyncFormatWithCredentialData(Format format, IDictionary<string, object?>? credentialData)
         {
             ArgumentNullException.ThrowIfNull(format);
             ArgumentNullException.ThrowIfNull(credentialData);

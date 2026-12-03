@@ -130,11 +130,11 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA
         /// <summary>
         /// Compute div input using credential data and input fragments
         /// </summary>
-        /// <param name="data">The credential data</param>
+        /// <param name="data">The optional credential data</param>
         /// <param name="input">The input fragments</param>
         /// <returns>The div input</returns>
         /// <remarks>It is assumed that all fragment values are hexstring.</remarks>
-        private static byte[] ComputeDivInput(IDictionary<string, object> data, DivInputFragment[] input)
+        private static byte[] ComputeDivInput(IDictionary<string, object?>? data, DivInputFragment[] input)
         {
             var ret = new List<byte>();
             foreach(var i in input)

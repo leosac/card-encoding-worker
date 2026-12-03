@@ -11,16 +11,18 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             if (!context.Type.IsGenericType || context.Type.GetGenericTypeDefinition() != typeof(ParameterizedValue<>))
                 return;
 
-            var valueType = context.Type.GetGenericArguments()[0];
-            if (schema is OpenApiSchema openApiSchema && openApiSchema.OneOf == null)
-                openApiSchema.OneOf = [];
+            if (schema is not OpenApiSchema openApiSchema)
+                return;
 
-            schema.OneOf.Add(new OpenApiSchema
+            var valueType = context.Type.GetGenericArguments()[0];
+            var oneOf = openApiSchema.OneOf ??= [];
+
+            oneOf.Add(new OpenApiSchema
             {
                 Type = valueType == typeof(byte) || valueType == typeof(uint) ? JsonSchemaType.Integer : JsonSchemaType.Number,
                 Format = valueType == typeof(byte) ? "int32" : "int64"
             });
-            schema.OneOf.Add(new OpenApiSchema
+            oneOf.Add(new OpenApiSchema
             {
                 Type = JsonSchemaType.String,
                 Pattern = "^\\$\\{[^}]+\\}$"

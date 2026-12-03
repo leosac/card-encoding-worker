@@ -14,6 +14,8 @@ namespace Leosac.CredentialProvisioning.Encoding
         /// <param name="cardCtx">The card context.</param>
         public abstract void Run(CredentialContext<EncodingFragmentTemplateContent> encodingCtx, CardContext cardCtx);
 
+        /// <summary>Gets the properties associated with this action.</summary>
+        /// <returns>The action properties.</returns>
         public abstract EncodingActionProperties GetProperties();
     }
 
@@ -37,6 +39,7 @@ namespace Leosac.CredentialProvisioning.Encoding
         /// </summary>
         public T Properties { get; set; } = new T();
 
+        /// <inheritdoc />
         public override EncodingActionProperties GetProperties()
         {
             return Properties;

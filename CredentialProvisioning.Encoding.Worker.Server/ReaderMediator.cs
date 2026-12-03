@@ -10,11 +10,18 @@ using System.Diagnostics;
 
 namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 {
-    public class ReaderMediator(ILogger<RemoteReaderHub> logger, EncodingWorker worker, WorkerCredentialDataIntegrity integrity)
+    public class ReaderMediator
     {
-        protected readonly ILogger<RemoteReaderHub> _logger = logger;
-        protected readonly EncodingWorker _worker = worker;
-        protected readonly WorkerCredentialDataIntegrity _integrity = integrity; 
+        protected readonly ILogger<RemoteReaderHub> _logger;
+        protected readonly EncodingWorker _worker;
+        protected readonly WorkerCredentialDataIntegrity _integrity;
+
+        public ReaderMediator(ILogger<RemoteReaderHub> logger, EncodingWorker worker, WorkerCredentialDataIntegrity integrity)
+        {
+            _logger = logger;
+            _worker = worker;
+            _integrity = integrity;
+        }
 
         public Task<string?> EncodeFromQueue(string templateId, string itemId, Func<CredentialProcess<EncodingFragmentTemplateContent>?, DeviceTarget> initializeDevices)
         {
@@ -68,7 +75,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                     isoConfig.setSAMType(process.CredentialContext?.TemplateContent?.SAM?.SAMType ?? "SAM_AUTO");
                     if (!string.IsNullOrEmpty(process.CredentialContext?.TemplateContent?.SAM?.UnlockKey?.KeyId))
                     {
-                        var unlockkey = (worker.KeyStore?.Get(process.CredentialContext.TemplateContent.SAM.UnlockKey)) ?? throw new EncodingException("Cannot resolve the internal unlock key reference.");
+                        var unlockkey = (_worker.KeyStore?.Get(process.CredentialContext.TemplateContent.SAM.UnlockKey)) ?? throw new EncodingException("Cannot resolve the internal unlock key reference.");
                         isoConfig.setSAMUnlockKey(unlockkey.CreateKey() as DESFireKey, process.CredentialContext.TemplateContent.SAM.UnlockKeyNo);
                         isoConfig.setUseSAMAuthenticateHost(process.CredentialContext.TemplateContent.SAM.AuthenticationMode == EncodingFragmentTemplateContent.SAMProperties.SAMAuthenticationMode.AuthenticateHost);
                     }

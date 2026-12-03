@@ -7,9 +7,14 @@ using System.Diagnostics;
 
 namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 {
-    public class LocalReader(IOptions<Options> options) : IProductionNotification
+    public class LocalReader : IProductionNotification
     {
-        protected readonly IOptions<Options> _options = options;
+        protected readonly IOptions<Options> _options;
+
+        public LocalReader(IOptions<Options> options)
+        {
+            _options = options;
+        }
 
         public Task NotifyError(string processId, string? message)
         {
@@ -30,17 +35,17 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             var connectedReaders = rp.getReaderList();
             t.ContactlessDevice = new Encoding.LLA.LLADeviceContext
             {
-                ReaderUnit = (string.IsNullOrEmpty(options.Value.ContactlessReader) ? rp.createReaderUnit() : connectedReaders.FirstOrDefault(r => r.getName() == options.Value.ContactlessReader)) as PCSCReaderUnit
+                ReaderUnit = (string.IsNullOrEmpty(_options.Value.ContactlessReader) ? rp.createReaderUnit() : connectedReaders.FirstOrDefault(r => r.getName() == _options.Value.ContactlessReader)) as PCSCReaderUnit
             };
             if (t.ContactlessDevice.ReaderUnit == null)
             {
                 Console.Error.WriteLine("The expected contactless PC/SC reader wasn't found.");
             }
-            if (!string.IsNullOrEmpty(options.Value.SAMReader))
+            if (!string.IsNullOrEmpty(_options.Value.SAMReader))
             {
                 t.SAMDevice = new Encoding.LLA.LLADeviceContext
                 {
-                    ReaderUnit = connectedReaders.FirstOrDefault(r => r.getName() == options.Value.ContactlessReader) as PCSCReaderUnit
+                    ReaderUnit = connectedReaders.FirstOrDefault(r => r.getName() == _options.Value.ContactlessReader) as PCSCReaderUnit
                 };
                 if (t.SAMDevice.ReaderUnit == null)
                 {

@@ -1,5 +1,6 @@
 ﻿namespace Leosac.CredentialProvisioning.Encoding.Services.AccessControl.Fields
 {
+    /// <summary>Access-control field containing a text value.</summary>
     public class String : ValueDataField
     {
         /// <summary>

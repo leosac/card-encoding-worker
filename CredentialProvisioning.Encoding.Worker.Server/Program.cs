@@ -23,11 +23,11 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             var isService = WindowsServiceHelpers.IsWindowsService();
             var builder = WebApplication.CreateBuilder(args);
 
-            if (isService)
+            if (isService && OperatingSystem.IsWindows())
             {
                 builder.Logging.AddEventLog(settings =>
                 {
-                    if (string.IsNullOrEmpty(settings.SourceName))
+                    if (OperatingSystem.IsWindows() && string.IsNullOrEmpty(settings.SourceName))
                         settings.SourceName = builder.Environment.ApplicationName;
                 });
             }

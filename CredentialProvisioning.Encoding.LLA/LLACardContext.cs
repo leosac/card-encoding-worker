@@ -6,7 +6,7 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA
     {
         public LLACardContext(EncodingDeviceContext deviceContext, WorkerCredentialBase? credential = null) : base(deviceContext, credential) { }
 
-        public LLADeviceContext LLADeviceContext
+        public LLADeviceContext? LLADeviceContext
         {
             get => DeviceContext as LLADeviceContext;
         }

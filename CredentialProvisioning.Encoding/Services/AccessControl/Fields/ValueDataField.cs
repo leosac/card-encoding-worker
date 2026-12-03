@@ -1,5 +1,6 @@
 ﻿namespace Leosac.CredentialProvisioning.Encoding.Services.AccessControl.Fields
 {
+    /// <summary>Base class for access-control fields containing a value.</summary>
     public abstract class ValueDataField : AccessControlDataField
     {
         /// <summary>

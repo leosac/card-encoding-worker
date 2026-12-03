@@ -25,7 +25,8 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
         public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
         {
             var converterType = typeof(EnumWithFlagsJsonConverter<>).MakeGenericType(typeToConvert);
-            return (JsonConverter)Activator.CreateInstance(converterType, [_namingPolicy]);
+            return (JsonConverter)(Activator.CreateInstance(converterType, [_namingPolicy])
+                ?? throw new InvalidOperationException($"Could not create an enum converter for {typeToConvert}."));
         }
     }
 }

@@ -13,6 +13,6 @@
         /// <summary>
         /// The fragment value.
         /// </summary>
-        public string Value { get; set; }
+        public string Value { get; set; } = string.Empty;
     }
 }

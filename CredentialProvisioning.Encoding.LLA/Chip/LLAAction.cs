@@ -23,7 +23,12 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Chip
                 throw new EncodingException("Wrong chip type");
             }
 
-            Run(chip, encodingCtx as EncodingContext, llaCtx);
+            if (encodingCtx is not EncodingContext encCtx)
+            {
+                throw new EncodingException("Encoding context must be of type EncodingContext");
+            }
+
+            Run(chip, encCtx, llaCtx);
         }
 
         public abstract void Run(C chip, EncodingContext encodingCtx, LLACardContext cardCtx);

@@ -2,8 +2,6 @@
 using Leosac.CredentialProvisioning.Encoding.Key;
 using System.Text.Json;
 
-using Leosac.CredentialProvisioning.Core.Models;
-
 namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
 {
     public class ChangeActionPropertyService : EncodingService<Encoding.Services.ChangeActionPropertyService>

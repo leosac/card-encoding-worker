@@ -13,10 +13,12 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Tests.Services
             var format = new CustomFormat();
             format.unSerialize(xml, string.Empty);
 
-            var pacsNumberField = format.getFieldFromName("PACSNumber") as NumberDataField;
+            var pacsNumberField = format.getFieldFromName("PACSNumber") as NumberDataField
+                ?? throw new AssertFailedException("PACSNumber field was not found.");
             pacsNumberField.setValue(1000);
 
-            var uidField = format.getFieldFromName("Uid") as NumberDataField;
+            var uidField = format.getFieldFromName("Uid") as NumberDataField
+                ?? throw new AssertFailedException("Uid field was not found.");
             uidField.setValue(1000);
 
             var data = format.getLinearData();

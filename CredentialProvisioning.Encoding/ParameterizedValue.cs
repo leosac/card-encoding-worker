@@ -4,24 +4,36 @@ using System.Text.Json.Serialization;
 
 namespace Leosac.CredentialProvisioning.Encoding
 {
+    /// <summary>
+    /// Represents either a literal value or the name of a template parameter to resolve.
+    /// </summary>
     [JsonConverter(typeof(ParameterizedValueJsonConverterFactory))]
     public readonly struct ParameterizedValue<T> where T : struct, IConvertible
     {
+        /// <summary>Gets the literal value, if this instance contains one.</summary>
         public T? Value { get; }
+
+        /// <summary>Gets the template parameter name, if this instance references one.</summary>
         public string? ParameterName { get; }
 
+        /// <summary>Creates a parameterized value containing a literal.</summary>
         public ParameterizedValue(T value)
         {
             Value = value;
             ParameterName = null;
         }
 
+        /// <summary>Creates a parameterized value that resolves the named template parameter.</summary>
         public ParameterizedValue(string parameterName)
         {
             Value = null;
             ParameterName = parameterName;
         }
 
+        /// <summary>Resolves this value from the supplied template parameters.</summary>
+        /// <param name="parameters">Template parameter values keyed by name.</param>
+        /// <returns>The literal or converted parameter value.</returns>
+        /// <exception cref="EncodingException">The parameter is missing or cannot be converted.</exception>
         public T Resolve(IReadOnlyDictionary<string, object?> parameters)
         {
             if (Value.HasValue)
@@ -35,7 +47,8 @@ namespace Leosac.CredentialProvisioning.Encoding
 
             try
             {
-                return (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
+                return (T)(Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture)
+                    ?? throw new InvalidCastException("The template parameter conversion returned null."));
             }
             catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException)
             {
@@ -43,18 +56,26 @@ namespace Leosac.CredentialProvisioning.Encoding
             }
         }
 
+        /// <summary>Converts a resolved literal to its underlying value.</summary>
+        /// <exception cref="InvalidOperationException">The instance references an unresolved parameter.</exception>
         public static implicit operator T(ParameterizedValue<T> value) => value.Value ?? throw new InvalidOperationException("The parameterized value has not been resolved.");
+
+        /// <summary>Converts a value to a literal parameterized value.</summary>
         public static implicit operator ParameterizedValue<T>(T value) => new(value);
     }
 
+    /// <summary>Creates JSON converters for closed <see cref="ParameterizedValue{T}"/> types.</summary>
     public sealed class ParameterizedValueJsonConverterFactory : JsonConverterFactory
     {
+        /// <inheritdoc />
         public override bool CanConvert(Type typeToConvert) => typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(ParameterizedValue<>);
 
+        /// <inheritdoc />
         public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
         {
             var valueType = typeToConvert.GetGenericArguments()[0];
-            return (JsonConverter)Activator.CreateInstance(typeof(ParameterizedValueJsonConverter<>).MakeGenericType(valueType))!;
+            return (JsonConverter)(Activator.CreateInstance(typeof(ParameterizedValueJsonConverter<>).MakeGenericType(valueType))
+                ?? throw new InvalidOperationException($"Could not create a converter for {typeToConvert}."));
         }
     }
 

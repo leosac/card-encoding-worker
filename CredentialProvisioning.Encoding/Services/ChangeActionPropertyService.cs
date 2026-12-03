@@ -8,7 +8,7 @@
         /// <summary>
         /// The action property name to update.
         /// </summary>
-        public string PropertyName { get; set; }
+        public string PropertyName { get; set; } = string.Empty;
 
         /// <summary>
         /// The data field name from where to get the updated data.

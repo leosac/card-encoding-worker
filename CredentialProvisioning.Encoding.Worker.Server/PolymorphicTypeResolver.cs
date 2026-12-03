@@ -59,7 +59,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                 namespacePrefix = "Leosac.CredentialProvisioning.Encoding.Services.AccessControl.Formats.";
             }
 
-            var typeName = subType.FullName;
+            var typeName = subType.FullName ?? subType.Name;
             if (!string.IsNullOrEmpty(namespacePrefix) && typeName.StartsWith(namespacePrefix))
             {
                 typeName = typeName.Remove(0, namespacePrefix.Length);
