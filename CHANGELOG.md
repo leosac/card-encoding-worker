@@ -1,4 +1,8 @@
 # Leosac Credential Provisioning Encoding Worker - Changelog
+## v1.27.0
+### Changed
+- Update dependencies
+
 ## v1.26.0
 ### Changed
 - Add CORS
