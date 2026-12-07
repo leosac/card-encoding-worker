@@ -1,0 +1,27 @@
+{
+  "solution": "CredentialProvisioning.Encoding.sln",
+  "dotnetVersion": "10.0.x",
+  "packagePath": "CredentialProvisioning.Encoding.Worker.Contracts/bin/Release/*.nupkg",
+  "projects": [
+    {
+      "name": "encoding-worker",
+      "project": "CredentialProvisioning.Encoding.Worker.Server/CredentialProvisioning.Encoding.Worker.Server.csproj"
+    }
+  ],
+  "installers": [
+    {
+      "name": "encoding-worker",
+      "project": "CredentialProvisioning.Encoding.Worker.Setup/CredentialProvisioning.Encoding.Worker.Setup.wixproj",
+      "properties": { "Platform": "x64" },
+      "signed-files": "all"
+    }
+  ],
+  "snapshotInstallerProperties": {
+    "Version": "{version}",
+    "OutputName": "CredentialProvisioning.Encoding.Worker.Setup-{version}"
+  },
+  "signingPatterns": [
+    "CredentialProvisioning.Encoding.Worker.Server.exe",
+    "CredentialProvisioning.Encoding*.dll"
+  ]
+}
