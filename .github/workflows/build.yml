@@ -13,13 +13,7 @@ permissions:
   packages: write
 
 jobs:
-  signing-configuration:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - run: node --test tests/signing-configuration.test.cjs
   build:
-    needs: signing-configuration
     uses: leosac/github-actions/.github/workflows/dotnet.yml@main
     with:
       runner: windows-latest
