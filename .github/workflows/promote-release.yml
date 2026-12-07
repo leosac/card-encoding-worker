@@ -39,6 +39,13 @@ jobs:
       dotnet-version: '10.0.x'
       environment: publish
       sign: true
+      projects: >-
+        [{"name":"encoding-worker","project":"CredentialProvisioning.Encoding.Worker.Server/CredentialProvisioning.Encoding.Worker.Server.csproj"}]
+      signing-patterns: |
+        CredentialProvisioning.Encoding.Worker.Server.exe
+        CredentialProvisioning.Encoding*.dll
+      installers: >-
+        [{"name":"encoding-worker","project":"CredentialProvisioning.Encoding.Worker.Setup/CredentialProvisioning.Encoding.Worker.Setup.wixproj","properties":{"Platform":"x64"},"signed-files":["encoding-worker/portable/CredentialProvisioning.Encoding.Worker.Server.exe","encoding-worker/portable/CredentialProvisioning.Encoding.Worker.Server.dll","encoding-worker/portable/CredentialProvisioning.Encoding.dll","encoding-worker/portable/CredentialProvisioning.Encoding.LLA.dll","encoding-worker/portable/CredentialProvisioning.Encoding.Worker.Contracts.dll","encoding-worker/portable/CredentialProvisioning.Encoding.Worker.LLA.dll"]}]
       prepare-only: true
 
   publish:

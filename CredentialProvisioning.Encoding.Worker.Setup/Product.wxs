@@ -1,4 +1,9 @@
 ﻿<?include config.wxi ?>
+<?ifdef SignedServerDir ?>
+  <?define WorkerFilesDir = "$(var.SignedServerDir)" ?>
+<?else ?>
+  <?define WorkerFilesDir = "$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)" ?>
+<?endif ?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui" xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
   <Package Name="$(var.ProductName)" Language="1033" Version="$(var.Version)" Manufacturer="$(var.Manufacturer)" UpgradeCode="09646696-D659-4ABD-AE0F-4072ED1FC75D">
 
@@ -73,10 +78,10 @@
         </RegistryKey>
       </Component>
       <Component Id="CredentialProvisioningEncodingWorkerServerComponent">
-        <File Id="___var.CredentialProvisioning.Encoding.Worker.Server.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetPath)" />
+        <File Id="___var.CredentialProvisioning.Encoding.Worker.Server.TargetPath_" Source="$(var.WorkerFilesDir)\CredentialProvisioning.Encoding.Worker.Server.dll" />
       </Component>
       <Component Id="CredentialProvisioningEncodingWorkerServerExeComponent">
-        <File Id="___var.CredentialProvisioning.Encoding.Worker.ServerExe.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Encoding.Worker.Server.exe" />
+        <File Id="___var.CredentialProvisioning.Encoding.Worker.ServerExe.TargetPath_" Source="$(var.WorkerFilesDir)\CredentialProvisioning.Encoding.Worker.Server.exe" />
         <ServiceInstall Id="ServiceInstaller" Type="ownProcess" Name="$(var.ServiceName)" DisplayName="Leosac Credential Provisioning Encoding Worker Service" Description="The background service for Leosac Credential Provisioning Encoding Worker." Start="auto" ErrorControl="normal" />
         <ServiceControl Id="StartService" Start="install" Stop="both" Remove="uninstall" Name="$(var.ServiceName)" Wait="yes" />
       </Component>
@@ -99,19 +104,19 @@
         <File Id="___var.CredentialProvisioning.Core.dll.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Core.dll" />
       </Component>
       <Component Id="CredentialProvisioningEncodingComponent">
-        <File Id="___var.CredentialProvisioning.Encoding.dll.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Encoding.dll" />
+        <File Id="___var.CredentialProvisioning.Encoding.dll.TargetPath_" Source="$(var.WorkerFilesDir)\CredentialProvisioning.Encoding.dll" />
       </Component>
       <Component Id="CredentialProvisioningEncodingXmlComponent">
         <File Id="___var.CredentialProvisioning.Encoding.xml.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Encoding.xml" />
       </Component>
       <Component Id="CredentialProvisioningEncodingLLAComponent">
-        <File Id="___var.CredentialProvisioning.Encoding.LLA.dll.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Encoding.LLA.dll" />
+        <File Id="___var.CredentialProvisioning.Encoding.LLA.dll.TargetPath_" Source="$(var.WorkerFilesDir)\CredentialProvisioning.Encoding.LLA.dll" />
       </Component>
       <Component Id="CredentialProvisioningEncodingWorkerContractsComponent">
-        <File Id="___var.CredentialProvisioning.Encoding.Worker.Contracts.dll.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Encoding.Worker.Contracts.dll" />
+        <File Id="___var.CredentialProvisioning.Encoding.Worker.Contracts.dll.TargetPath_" Source="$(var.WorkerFilesDir)\CredentialProvisioning.Encoding.Worker.Contracts.dll" />
       </Component>
       <Component Id="CredentialProvisioningEncodingWorkerLLAComponent">
-        <File Id="___var.CredentialProvisioning.Encoding.Worker.LLA.dll.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Encoding.Worker.LLA.dll" />
+        <File Id="___var.CredentialProvisioning.Encoding.Worker.LLA.dll.TargetPath_" Source="$(var.WorkerFilesDir)\CredentialProvisioning.Encoding.Worker.LLA.dll" />
       </Component>
       <Component Id="CredentialProvisioningServerContractComponent">
         <File Id="___var.CredentialProvisioning.Server.Contracts.dll.TargetPath_" Source="$(var.CredentialProvisioning.Encoding.Worker.Server.TargetDir)\CredentialProvisioning.Server.Contracts.dll" />
