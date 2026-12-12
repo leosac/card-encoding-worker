@@ -1,5 +1,5 @@
 # Leosac Credential Provisioning Encoding Worker - Changelog
-## v1.27.0
+## v1.27.2
 ### Changed
 - Update dependencies
 
