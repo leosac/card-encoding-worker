@@ -62,6 +62,10 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
                 idBuf[0] = 0x32; // T
                 idBuf[1] = 0x18; // L
                 idBuf[2] = 0x00; // L
+                if (cardId.Length > idBuf.Length - 3)
+                {
+                    throw new EncodingException(string.Format("The biometric card id cannot exceed {0} characters.", idBuf.Length - 3));
+                }
                 for (var i = 0; i < cardId.Length; ++i)
                 {
                     idBuf[i + 3] = (byte)cardId[i]; // V
@@ -73,7 +77,8 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
                 nameBuf[0] = 0x20; // T
                 nameBuf[1] = 0x14; // L
                 nameBuf[2] = 0x00; // L
-                for (var i = 0; i < userName.Length; ++i)
+                // The user name is informative only, truncate it to the field size
+                for (var i = 0; i < userName.Length && i < nameBuf.Length - 3; ++i)
                 {
                     nameBuf[i + 3] = (byte)userName[i]; // V
                 }

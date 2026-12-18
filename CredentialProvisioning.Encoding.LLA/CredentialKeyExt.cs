@@ -66,7 +66,18 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA
             else if (key.KeyStoreType == "sam")
             {
                 var ks = new SAMKeyStorage();
-                _ = byte.TryParse(key.KeyStoreReference, out byte slot);
+                byte slot = 0;
+                if (!string.IsNullOrEmpty(key.KeyStoreReference))
+                {
+                    var reference = key.KeyStoreReference.Trim();
+                    var parsed = reference.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                        ? byte.TryParse(reference[2..], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out slot)
+                        : byte.TryParse(reference, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out slot);
+                    if (!parsed)
+                    {
+                        throw new EncodingException(string.Format("Invalid SAM key slot `{0}`.", key.KeyStoreReference));
+                    }
+                }
                 ks.setKeySlot(slot);
                 if (key.DumpFromKeyStore)
                 {
@@ -141,14 +152,17 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA
             {
                 if (i.Type == DivInputFragmentType.DataField)
                 {
+                    // A missing value would silently produce a different, non reproducible, diversified key
+                    string? v = null;
                     if (data != null && data.TryGetValue(i.Value, out object? value))
                     {
-                        var v = value?.ToString();
-                        if (!string.IsNullOrEmpty(v))
-                        {
-                            ret.AddRange(Convert.FromHexString(v));
-                        }
+                        v = value?.ToString();
                     }
+                    if (string.IsNullOrEmpty(v))
+                    {
+                        throw new EncodingException(string.Format("The diversification input field `{0}` is missing or empty.", i.Value));
+                    }
+                    ret.AddRange(Convert.FromHexString(v));
                 }
                 else
                 {

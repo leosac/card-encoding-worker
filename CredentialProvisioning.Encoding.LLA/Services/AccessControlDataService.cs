@@ -148,6 +148,14 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
                         var llaField = new LibLogicalAccess.ParityDataField();
                         SetDataFieldProperties(pf, llaField);
                         llaField.setParityType((LibLogicalAccess.ParityType)pf.ParityType);
+                        if (pf.Bits != null && pf.Bits.Length > 0)
+                        {
+                            if (pf.Bits.Any(b => b < 0))
+                            {
+                                throw new EncodingException(string.Format("The parity field `{0}` has a negative bit position.", pf.Name));
+                            }
+                            llaField.setBitsUsePositions(new LibLogicalAccess.UIntCollection(pf.Bits.Select(b => (uint)b)));
+                        }
                         llaField.setPosition(position++);
                         llaFields.Add(llaField);
                     }

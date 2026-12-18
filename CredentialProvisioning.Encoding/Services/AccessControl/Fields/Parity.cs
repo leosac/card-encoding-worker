@@ -13,6 +13,6 @@
         /// <summary>
         /// Bits to use for parity calculation.
         /// </summary>
-        public int[] Bits = [];
+        public int[] Bits { get; set; } = [];
     }
 }

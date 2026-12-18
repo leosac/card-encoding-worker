@@ -40,17 +40,18 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
                             var data = encoding.GetBytes(v);
                             if (Properties.CheckFieldValueMaxLength.GetValueOrDefault(true) && data.Length * 8 > sf.getDataLength())
                             {
-                                throw new ArgumentOutOfRangeException(string.Format("The field `{0}` value exceed the maximum size.", fieldName));
+                                throw new EncodingException(string.Format("The field `{0}` value exceeds the maximum size.", fieldName));
                             }
                             sf.setRawValue(new ByteVector(data));
                         }
                         else if (field is NumberDataField nf)
                         {
                             var data = ulong.Parse(v);
-                            var bitlength = (int)Math.Log(data, 2);
+                            // Number of bits required to store the value (0 needs none)
+                            var bitlength = 64 - System.Numerics.BitOperations.LeadingZeroCount(data);
                             if (Properties.CheckFieldValueMaxLength.GetValueOrDefault(true) && bitlength > nf.getDataLength())
                             {
-                                throw new ArgumentOutOfRangeException(string.Format("The field `{0}` value exceed the maximum size.", fieldName));
+                                throw new EncodingException(string.Format("The field `{0}` value exceeds the maximum size.", fieldName));
                             }
                             nf.setValue(data);
                         }
@@ -59,7 +60,7 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
                             var data = Convert.FromHexString(v);
                             if (Properties.CheckFieldValueMaxLength.GetValueOrDefault(true) && data.Length * 8 > bf.getDataLength())
                             {
-                                throw new ArgumentOutOfRangeException(string.Format("The field `{0}` value exceed the maximum size.", fieldName));
+                                throw new EncodingException(string.Format("The field `{0}` value exceeds the maximum size.", fieldName));
                             }
                             bf.setValue(new ByteVector(data));
                         }

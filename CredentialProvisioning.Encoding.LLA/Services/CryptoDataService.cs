@@ -25,7 +25,16 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA.Services
             byte[] data;
             if (Properties.Crypto.Operation == Core.Models.CryptoOperation.Sign && key.KeyType == "aes128" && !string.IsNullOrEmpty(key.Value))
             {
-                if (iv != null)
+                if (iv == null || iv.Length == 0)
+                {
+                    // Standard CMAC zero IV
+                    iv = new byte[16];
+                }
+                else if (iv.Length > 16)
+                {
+                    throw new EncodingException("The initialization vector cannot exceed 16 bytes.");
+                }
+                else
                 {
                     var niv = new byte[16];
                     Array.Copy(iv, niv, iv.Length);

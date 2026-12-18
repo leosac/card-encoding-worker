@@ -68,6 +68,24 @@ public sealed class CoreBehaviorTests
     }
 
     [TestMethod]
+    public void ParameterizedValue_UnsetValueBehavesAsTheTypeDefault()
+    {
+        var unset = default(ParameterizedValue<byte>);
+
+        Assert.AreEqual((byte)0, unset.Resolve(new Dictionary<string, object?>()));
+        Assert.AreEqual((byte)0, (byte)unset);
+        Assert.AreEqual("0", JsonSerializer.Serialize(unset));
+    }
+
+    [TestMethod]
+    public void ParameterizedValue_InvalidJsonLiteralRaisesJsonException()
+    {
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<ParameterizedValue<byte>>("300"));
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<ParameterizedValue<uint>>("\"F51230\""));
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<ParameterizedValue<uint>>("-1"));
+    }
+
+    [TestMethod]
     public void ParameterizedValue_ImplicitConversionRequiresAnAlreadyResolvedLiteral()
     {
         ParameterizedValue<int> literal = 29;
@@ -126,7 +144,8 @@ public sealed class CoreBehaviorTests
 
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0xB2 }, doNothingContext.Buffer);
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0xB2 }, nullAppendContext.Buffer);
-        Assert.AreNotSame(original, nullAppendContext.Buffer);
+        // DoNothing must keep the very same buffer instance, not a copy
+        Assert.AreSame(original, doNothingContext.Buffer);
     }
 
     [TestMethod]
