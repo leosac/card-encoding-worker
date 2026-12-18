@@ -24,9 +24,25 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             _logger = logger;
         }
 
+        private bool _completionNotified;
+
+        /// <summary>
+        /// Raise the process completion only once, whatever the number of nested actions failing.
+        /// </summary>
+        private async Task NotifyProcessCompleted(ProvisioningState state)
+        {
+            if (_completionNotified)
+            {
+                return;
+            }
+            _completionNotified = true;
+            await OnProcessCompleted(state);
+        }
+
         public override async Task Run(DeviceContext context)
         {
             Trace.Assert(CredentialContext?.Credentials != null, "Credentials cannot be null");
+            EncodingDeviceContext? initializedDevice = null;
             try
             {
                 if (context is EncodingDeviceContext deviceCtx)
@@ -35,6 +51,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                     {
                         if (!await deviceCtx.Initialize(CredentialContext?.TemplateContent.ForceCardType))
                             throw new EncodingException("Device initialization failed.");
+                        initializedDevice = deviceCtx;
 
                         foreach (var credential in CredentialContext!.Credentials)
                         {
@@ -45,8 +62,9 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                             await deviceCtx.CompleteCard(cardCtx);
                             await OnCredentialCompleted(GetFieldChanges(cardCtx));
                         }
+                        initializedDevice = null;
                         await deviceCtx.UnInitialize();
-                        await OnProcessCompleted(ProvisioningState.Completed);
+                        await NotifyProcessCompleted(ProvisioningState.Completed);
                     }
                     else
                     {
@@ -58,9 +76,20 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                     throw new EncodingException("Unexpected device context type.");
                 }
             }
-            catch(Exception)
+            catch (Exception)
             {
-                //await OnProcessCompleted(ProvisioningState.Failed);
+                if (initializedDevice != null)
+                {
+                    try
+                    {
+                        await initializedDevice.UnInitialize();
+                    }
+                    catch (Exception uex)
+                    {
+                        _logger?.LogWarning(uex, "Device uninitialization failed after an encoding error.");
+                    }
+                }
+                await NotifyProcessCompleted(ProvisioningState.Failed);
                 throw;
             }
         }
@@ -81,31 +110,26 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 
                 try
                 {
-                    var action = CreateAction(actionProp);
-                    if (action != null)
-                    {
-                        CreateAndRunServices(actionProp.ServicesBefore, cardCtx, (encodingCtx as EncodingContext)?.Keys, (encodingCtx as EncodingContext)?.Parameters, action);
-                        action.Run(encodingCtx, cardCtx);
-                        CreateAndRunServices(actionProp.ServicesAfter, cardCtx, (encodingCtx as EncodingContext)?.Keys, (encodingCtx as EncodingContext)?.Parameters, action);
-
-                        _logger?.LogInformation("Action passed, running OnSuccess trigger");
-                        if (actionProp.OnSuccess != null)
-                        {
-                            await ActionTrigger(actionProp.Label ?? actionProp.Name, actionProp.OnSuccess, encodingCtx, cardCtx);
-                        }
-
-                    }
-                    else
-                    {
-                        throw new EncodingException("Cannot initialize the targeted action.");
-                    }
+                    var action = CreateAction(actionProp) ?? throw new EncodingException("Cannot initialize the targeted action.");
+                    CreateAndRunServices(actionProp.ServicesBefore, cardCtx, (encodingCtx as EncodingContext)?.Keys, (encodingCtx as EncodingContext)?.Parameters, action);
+                    action.Run(encodingCtx, cardCtx);
+                    CreateAndRunServices(actionProp.ServicesAfter, cardCtx, (encodingCtx as EncodingContext)?.Keys, (encodingCtx as EncodingContext)?.Parameters, action);
                 }
                 catch (Exception ex)
                 {
                     _logger?.LogInformation("Action failed with error `{Message}`, running OnFailure trigger", ex.Message);
-                    actionProp.OnFailure ??= new EncodingActionProperties.ActionTrigger() { Throw = true };
+                    // Do not alter the template content, it is shared between processes
+                    var onFailure = actionProp.OnFailure ?? new EncodingActionProperties.ActionTrigger() { Throw = true };
 
-                    await ActionTrigger(actionProp.Label ?? actionProp.Name, actionProp.OnFailure, encodingCtx, cardCtx, ex);
+                    await ActionTrigger(actionProp.Label ?? actionProp.Name, onFailure, encodingCtx, cardCtx, ex);
+                    return;
+                }
+
+                // Outside of the try block: a failure on the OnSuccess actions must not run this action OnFailure trigger
+                _logger?.LogInformation("Action passed, running OnSuccess trigger");
+                if (actionProp.OnSuccess != null)
+                {
+                    await ActionTrigger(actionProp.Label ?? actionProp.Name, actionProp.OnSuccess, encodingCtx, cardCtx);
                 }
             }
         }
@@ -151,7 +175,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             }
             else
             {
-                _logger?.LogError("Cannot found dedicated {Type} with properties type `{Property}` on assembly `{Assembly}`.", nameof(T1), properties.GetType().FullName, _assembly.FullName);
+                _logger?.LogError("Cannot found dedicated {Type} with properties type `{Property}` on assembly `{Assembly}`.", typeof(T1).Name, properties.GetType().FullName, _assembly.FullName);
                 return default;
             }
         }
@@ -164,7 +188,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             }
             if (trigger.Throw)
             {
-                await OnProcessCompleted(ProvisioningState.Failed);
+                // The process failure is notified once by Run
                 if (!string.IsNullOrEmpty(trigger.ThrowCustomMessage))
                 {
                     throw new EncodingException(trigger.ThrowCustomMessage, ex);

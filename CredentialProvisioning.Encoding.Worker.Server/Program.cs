@@ -10,7 +10,9 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Microsoft.Extensions.Configuration;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -18,6 +20,24 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 {
     class Program
     {
+        private const string ReaderHubPath = "/reader";
+        private const string DefaultJwtKey = "this is the secret key for the jwt, it must be kept secure";
+        private const string DefaultCompletionJwtKey = "this is the secret key for the completion jwt, it must be kept secure and only shared with the service provider server";
+
+        private static bool IsValidApiKey(string? provided, string? expected)
+        {
+            if (string.IsNullOrEmpty(expected))
+            {
+                // Authentication is disabled, keep issuing tokens for clients that always authenticate first
+                return string.IsNullOrEmpty(provided);
+            }
+            if (string.IsNullOrEmpty(provided))
+            {
+                return false;
+            }
+            return CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(provided), System.Text.Encoding.UTF8.GetBytes(expected));
+        }
+
         static void Main(string[] args)
         {
             var isService = WindowsServiceHelpers.IsWindowsService();
@@ -32,14 +52,14 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                 });
             }
 
-            string? envName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
+            string envName = builder.Environment.EnvironmentName;
             string? osName = null;
             if (OperatingSystem.IsWindows())
                 osName = "Windows";
             else if (OperatingSystem.IsLinux())
                 osName = "Linux";
             if (!string.IsNullOrEmpty(envName) && !string.IsNullOrEmpty(osName))
-                builder.Configuration.AddJsonFile($"appsettings.{envName}.{osName}.json", optional: true, reloadOnChange: true);
+                AddOsSpecificSettings(builder.Configuration, $"appsettings.{envName}.{osName}.json");
 
             var optionsSetup = new OptionsSetup(builder.Configuration);
             builder.Services.ConfigureOptions(optionsSetup);
@@ -125,8 +145,55 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             }
         }
 
+        /// <summary>
+        /// Adds the OS specific settings file right after the other appsettings files, so that
+        /// environment variables and command-line arguments still take precedence over it.
+        /// </summary>
+        private static void AddOsSpecificSettings(ConfigurationManager configuration, string path)
+        {
+            var sources = configuration.Sources;
+            var insertAt = -1;
+            for (var i = 0; i < sources.Count; ++i)
+            {
+                if (sources[i] is FileConfigurationSource fs && fs.Path != null && fs.Path.StartsWith("appsettings.", StringComparison.OrdinalIgnoreCase))
+                {
+                    insertAt = i + 1;
+                }
+            }
+
+            configuration.AddJsonFile(path, optional: true, reloadOnChange: true);
+            if (insertAt >= 0 && insertAt < sources.Count - 1)
+            {
+                var source = sources[^1];
+                sources.RemoveAt(sources.Count - 1);
+                sources.Insert(insertAt, source);
+            }
+        }
+
+        private static string ReadKeyFile(string path, string description)
+        {
+            if (!File.Exists(path))
+            {
+                throw new Exception(string.Format("The {0} file doesn't exist.", description));
+            }
+            return File.ReadAllText(path).Trim();
+        }
+
         private static void RunWorkerServer(WebApplicationBuilder builder, Options options)
         {
+            // Key files must be loaded before anything depends on the keys (authentication setup especially)
+            if (!string.IsNullOrEmpty(options.APIKeyFile))
+            {
+                options.APIKey = ReadKeyFile(options.APIKeyFile, "API key");
+            }
+            if (!string.IsNullOrEmpty(options.DataIntegrityKeyFile))
+            {
+                options.DataIntegrityKey = ReadKeyFile(options.DataIntegrityKeyFile, "data integrity key");
+            }
+
+            // Expose the final options (configuration + command-line + key files) to the services
+            builder.Services.AddSingleton<Microsoft.Extensions.Options.IOptions<Options>>(Microsoft.Extensions.Options.Options.Create(options));
+
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(c =>
             {
@@ -204,7 +271,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                             var accessToken = context.Request.Query["access_token"];
                             // Filter for hubs only
                             var path = context.HttpContext.Request.Path;
-                            if (!string.IsNullOrEmpty(accessToken) && (path.StartsWithSegments("/hubs/reader")))
+                            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments(ReaderHubPath))
                             {
                                 context.Token = accessToken;
                             }
@@ -254,23 +321,6 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                     });
             }
 
-            if (!string.IsNullOrEmpty(options.APIKeyFile))
-            {
-                if (!File.Exists(options.APIKeyFile))
-                {
-                    throw new Exception("The API key file doesn't exist.");
-                }
-                options.APIKey = File.ReadAllText(options.APIKeyFile);
-            }
-            if (!string.IsNullOrEmpty(options.DataIntegrityKeyFile))
-            {
-                if (!File.Exists(options.DataIntegrityKeyFile))
-                {
-                    throw new Exception("The data integrity key file doesn't exist.");
-                }
-                options.DataIntegrityKey = File.ReadAllText(options.DataIntegrityKeyFile);
-            }
-
             KeyProvider? keystore = null;
             if (!string.IsNullOrEmpty(options.KeyStore))
             {
@@ -293,6 +343,19 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             builder.Services.AddSingleton<ReaderMediator>();
 
             var app = builder.Build();
+
+            if (!requireAuth)
+            {
+                app.Logger.LogWarning("No API key is configured: authentication is disabled and the API is open to anyone who can reach it.");
+            }
+            else if (options.JWT?.Key == DefaultJwtKey)
+            {
+                app.Logger.LogWarning("The JWT key is still the default one shipped with the application: anyone can forge tokens. Change Options:JWT:Key.");
+            }
+            if (options.CompletionJWT?.Key == DefaultCompletionJwtKey)
+            {
+                app.Logger.LogWarning("The completion JWT key is still the default one shipped with the application. Change Options:CompletionJWT:Key.");
+            }
 
             app.UseCors();
             if (requireAuth)
@@ -423,7 +486,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             app.MapPost("/auth", (AuthenticateWithAPIKeyRequest req) =>
             {
                 var key = options.JWT?.GetKey();
-                if (req.ApiKey == options.APIKey && key != null)
+                if (key != null && IsValidApiKey(req.ApiKey, options.APIKey))
                 {
                     var claims = new List<Claim>(jwtService.CreateBaseClaims());
                     if (!string.IsNullOrEmpty(req.Application))
@@ -477,24 +540,22 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             if (options.ReaderType == ReaderType.Remote)
             {
                 // Virtual LLA readers through a WebSocket channel
-                app.MapHub<RemoteReaderHub>("/reader");
+                app.MapHub<RemoteReaderHub>(ReaderHubPath);
             }
             else
             {
-                app.MapPost("/template/{templateId}/queue/{itemId}/encode", async (string templateId, string itemId) =>
+                app.MapPost("/template/{templateId}/queue/{itemId}/encode", async (string templateId, string itemId, ReaderMediator mediator, LocalReader localReader) =>
                 {
                     var item = worker.Queue.Get(itemId);
                     if (item == null)
                         return Results.NotFound();
 
-                    var mediator = app.Services.GetRequiredService<ReaderMediator>();
-                    var localReader = app.Services.GetRequiredService<LocalReader>();
                     // Use local PC/SC resources
                     var processId = await mediator.EncodeFromQueue(item.TemplateId, itemId, localReader.Initialize);
                     if (string.IsNullOrEmpty(processId))
                         return Results.Problem("The encoding process cannot be started for this item.");
 
-                    worker.Queue.Remove(itemId);
+                    // The item is kept so its result can be retrieved, the worker schedules its removal once the process completes
                     return Results.Ok(processId);
                 })
                 .RequireAuthorization("queue")

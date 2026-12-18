@@ -6,6 +6,7 @@ using Leosac.CredentialProvisioning.Server.Shared;
 using Leosac.CredentialProvisioning.Worker;
 using LibLogicalAccess.Card;
 using LibLogicalAccess.Reader;
+using Microsoft.AspNetCore.SignalR;
 using System.Diagnostics;
 
 namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
@@ -32,7 +33,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
         {
             if (_integrity.IsEnabled() && !_integrity.Verify(credential))
             {
-                throw new Exception("Invalid credential signature.");
+                throw new HubException("Invalid credential signature.");
             }
             return Encode(_worker.InitializeProcess(templateId, credential), initializeDevices);
         }
@@ -45,7 +46,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                 {
                     if (!_integrity.Verify(credential))
                     {
-                        throw new Exception("Invalid credential signature.");
+                        throw new HubException("Invalid credential signature.");
                     }
                 }
             }
@@ -60,12 +61,13 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             }
 
             var t = initializeDevices(process);
-            if (t.ContactlessDevice == null)
+            if (t.ContactlessDevice?.ReaderUnit == null)
             {
+                _logger.LogWarning("No contactless reader available, the encoding process `{ProcessId}` cannot be started.", process.Id);
                 return Task.FromResult<string?>(null);
             }
 
-            if (t.SAMDevice != null)
+            if (t.SAMDevice?.ReaderUnit != null)
             {
                 t.ContactlessDevice.ReaderUnit?.setSAMReaderUnit(t.SAMDevice.ReaderUnit);
                 if (t.ContactlessDevice.ReaderUnit?.getConfiguration() is ISO7816ReaderUnitConfiguration isoConfig)
@@ -87,13 +89,31 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             {
                 if (t.Notification != null)
                 {
-                    await t.Notification.NotifyProcessCompleted(process.Id, state);
+                    try
+                    {
+                        await t.Notification.NotifyProcessCompleted(process.Id, state);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Cannot notify the completion of the encoding process `{ProcessId}`.", process.Id);
+                    }
                 }
             };
-            process.Run(t.ContactlessDevice).ContinueWith(failedTask =>
+            process.Run(t.ContactlessDevice).ContinueWith(async failedTask =>
             {
-                _logger.LogInformation("Encoding Process failure: {Message}", failedTask.Exception?.Message);
-                t.Notification?.NotifyError(process.Id, failedTask.Exception?.Message);
+                var error = failedTask.Exception?.GetBaseException();
+                _logger.LogError(error, "Encoding Process `{ProcessId}` failure: {Message}", process.Id, error?.Message);
+                if (t.Notification != null)
+                {
+                    try
+                    {
+                        await t.Notification.NotifyError(process.Id, error?.Message);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Cannot notify the error of the encoding process `{ProcessId}`.", process.Id);
+                    }
+                }
             }, TaskContinuationOptions.OnlyOnFaulted);
             return Task.FromResult<string?>(process.Id);
         }

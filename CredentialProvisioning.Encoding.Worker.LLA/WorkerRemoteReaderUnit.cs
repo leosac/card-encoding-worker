@@ -105,12 +105,21 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.LLA
 
         public override void disconnect()
         {
-            var task = _readerClient.DisconnectFromCard(Alias);
-            task.Wait();
             if (_cardContext != null)
             {
+                try
+                {
+                    // Release the card context on the client side, otherwise one is kept per encoded card
+                    _readerClient.DestroyCardContext(Alias, _cardContext).Wait();
+                }
+                catch (Exception)
+                {
+                    // Not critical, the card disconnection must still happen
+                }
                 _cardContext = null;
             }
+            var task = _readerClient.DisconnectFromCard(Alias);
+            task.Wait();
             if (_cachedChip != null)
             {
                 _cachedChip = null;

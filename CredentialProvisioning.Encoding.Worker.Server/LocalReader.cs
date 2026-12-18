@@ -3,28 +3,29 @@ using Leosac.CredentialProvisioning.Encoding.Worker.Contracts;
 using Leosac.CredentialProvisioning.Worker;
 using LibLogicalAccess.Reader;
 using Microsoft.Extensions.Options;
-using System.Diagnostics;
 
 namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 {
     public class LocalReader : IProductionNotification
     {
         protected readonly IOptions<Options> _options;
+        protected readonly ILogger<LocalReader> _logger;
 
-        public LocalReader(IOptions<Options> options)
+        public LocalReader(IOptions<Options> options, ILogger<LocalReader> logger)
         {
             _options = options;
+            _logger = logger;
         }
 
         public Task NotifyError(string processId, string? message)
         {
-            Console.Error.WriteLine("Error on Encoding Process `{0}`: {1}", processId, message);
+            _logger.LogError("Error on Encoding Process `{ProcessId}`: {Message}", processId, message);
             return Task.CompletedTask;
         }
 
         public Task NotifyProcessCompleted(string processId, ProvisioningState state)
         {
-            Console.Error.WriteLine("Encoding Process `{0}` completed with state: {1}", processId, state);
+            _logger.LogInformation("Encoding Process `{ProcessId}` completed with state: {State}", processId, state);
             return Task.CompletedTask;
         }
 
@@ -33,23 +34,34 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             var t = new DeviceTarget();
             var rp = PCSCReaderProvider.createInstance();
             var connectedReaders = rp.getReaderList();
-            t.ContactlessDevice = new Encoding.LLA.LLADeviceContext
+            var contactlessReader = _options.Value.ContactlessReader;
+            var contactlessUnit = (string.IsNullOrEmpty(contactlessReader) ? rp.createReaderUnit() : connectedReaders.FirstOrDefault(r => r.getName() == contactlessReader)) as PCSCReaderUnit;
+            if (contactlessUnit == null)
             {
-                ReaderUnit = (string.IsNullOrEmpty(_options.Value.ContactlessReader) ? rp.createReaderUnit() : connectedReaders.FirstOrDefault(r => r.getName() == _options.Value.ContactlessReader)) as PCSCReaderUnit
-            };
-            if (t.ContactlessDevice.ReaderUnit == null)
-            {
-                Console.Error.WriteLine("The expected contactless PC/SC reader wasn't found.");
+                _logger.LogError("The expected contactless PC/SC reader `{Reader}` wasn't found.", contactlessReader);
             }
-            if (!string.IsNullOrEmpty(_options.Value.SAMReader))
+            else
             {
-                t.SAMDevice = new Encoding.LLA.LLADeviceContext
+                t.ContactlessDevice = new Encoding.LLA.LLADeviceContext
                 {
-                    ReaderUnit = connectedReaders.FirstOrDefault(r => r.getName() == _options.Value.ContactlessReader) as PCSCReaderUnit
+                    ReaderUnit = contactlessUnit
                 };
-                if (t.SAMDevice.ReaderUnit == null)
+            }
+
+            var samReader = _options.Value.SAMReader;
+            if (!string.IsNullOrEmpty(samReader))
+            {
+                var samUnit = connectedReaders.FirstOrDefault(r => r.getName() == samReader) as PCSCReaderUnit;
+                if (samUnit == null)
                 {
-                    Console.Error.WriteLine("The expected SAM PC/SC reader wasn't found.");
+                    _logger.LogWarning("The expected SAM PC/SC reader `{Reader}` wasn't found, continuing without SAM.", samReader);
+                }
+                else
+                {
+                    t.SAMDevice = new Encoding.LLA.LLADeviceContext
+                    {
+                        ReaderUnit = samUnit
+                    };
                 }
             }
             t.Notification = this;
