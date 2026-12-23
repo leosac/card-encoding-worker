@@ -135,6 +135,15 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                         case "--pkcs11-password":
                             if (i + 1 < args.Length) boundOptions.PKCS11Password = args[++i];
                             break;
+                        case "--provisioning-server":
+                            if (i + 1 < args.Length) boundOptions.Provisioning.Server = args[++i];
+                            break;
+                        case "--provisioning-token-file":
+                            if (i + 1 < args.Length) boundOptions.Provisioning.TokenFile = args[++i];
+                            break;
+                        case "--provisioning-bundle":
+                            if (i + 1 < args.Length) boundOptions.Provisioning.BundleFile = args[++i];
+                            break;
                         default:
                             // ignore unknown
                             break;
@@ -170,6 +179,48 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             }
         }
 
+        /// <summary>
+        /// Keeps the templates and keys in step with the team's bundle (pulled from the server, or a downloaded file), in the background
+        /// from the start; null when provisioning is off. Keys of the bundle go to the key store, in memory only.
+        /// </summary>
+        private static Leosac.CredentialProvisioning.Worker.Provisioning.WorkerProvisioner<EncodingFragmentTemplateContent>? CreateProvisioner(
+            WebApplication app, EncodingWorker worker, KeyProvider keystore, ProvisioningOptions options)
+        {
+            if (!options.IsEnabled)
+            {
+                return null;
+            }
+            if (!string.IsNullOrEmpty(options.Server) && !options.Server.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                app.Logger.LogWarning("The provisioning server is not reached over HTTPS: the bundle carries key values.");
+            }
+            if (options.PublicKeys == null || options.PublicKeys.Length == 0)
+            {
+                app.Logger.LogWarning("No provisioning public key is pinned (Options:Provisioning:PublicKeys): bundle signatures are not checked.");
+            }
+            var jsonOptions = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
+            var http = string.IsNullOrEmpty(options.Server) ? null : new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            var provisioner = new Leosac.CredentialProvisioning.Worker.Provisioning.WorkerProvisioner<EncodingFragmentTemplateContent>(worker, options,
+                // Same reading as a template the server loads (LoadTemplate): polymorphic actions by `$type`
+                json => JsonSerializer.Deserialize<EncodingFragmentTemplateContent>(json, jsonOptions),
+                (keys, removed) =>
+                {
+                    foreach (var id in removed)
+                    {
+                        keystore.Remove(id);
+                    }
+                    foreach (var key in keys)
+                    {
+                        keystore.Add(key);
+                    }
+                },
+                http,
+                message => app.Logger.LogInformation("{Message}", message));
+            app.Lifetime.ApplicationStarted.Register(() => _ = provisioner.RunAsync(app.Lifetime.ApplicationStopping));
+            app.Logger.LogInformation("Provisioning from {Source}.", string.IsNullOrEmpty(options.Server) ? options.BundleFile : options.Server);
+            return provisioner;
+        }
+
         private static string ReadKeyFile(string path, string description)
         {
             if (!File.Exists(path))
@@ -189,6 +240,10 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
             if (!string.IsNullOrEmpty(options.DataIntegrityKeyFile))
             {
                 options.DataIntegrityKey = ReadKeyFile(options.DataIntegrityKeyFile, "data integrity key");
+            }
+            if (!string.IsNullOrEmpty(options.Provisioning.TokenFile))
+            {
+                options.Provisioning.Token = ReadKeyFile(options.Provisioning.TokenFile, "provisioning token");
             }
 
             // Expose the final options (configuration + command-line + key files) to the services
@@ -384,6 +439,8 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                 }
             }
 
+            var provisioner = CreateProvisioner(app, worker, keystore, options.Provisioning);
+
             CredentialKeyExt.PKCS11Library = options.PKCS11Library;
             CredentialKeyExt.PKCS11Password = options.PKCS11Password;
 
@@ -474,6 +531,27 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                 })
                 .RequireAuthorization()
                 .WithName("GetTemplateFields").WithTags("template");
+            }
+
+            if (provisioner != null)
+            {
+                // Read the bundle again soon (e.g. the server after a template or key change); 503 + Retry-After while busy in WhenIdle mode
+                app.MapPost("/provisioning/sync", (HttpContext context) =>
+                {
+                    var answer = provisioner.RequestSync();
+                    if (answer.Busy)
+                    {
+                        context.Response.Headers.RetryAfter = answer.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+                    }
+                    return Results.Accepted();
+                })
+                .RequireAuthorization()
+                .WithName("SyncProvisioning").WithTags("provisioning");
+
+                app.MapGet("/provisioning", () => provisioner.Status)
+                .RequireAuthorization()
+                .WithName("GetProvisioningStatus").WithTags("provisioning");
             }
 
             app.MapGet("/", () =>

@@ -42,6 +42,16 @@ The MSI is also uploaded over FTPS to `/snapshots` beneath the FTP user's root d
 # Configuration
 Configuration is done through appsettings.json file and environment specific appsettings.Production.json file which would override settings if defined.
 
+## Provisioning from Leosac Credential Provisioning Server
+A team worker set as *Provisioned by its bundle* (team page, Workers tab) gets its templates and keys from the team's bundle instead of the server loading them before each production. Settings in `Options:Provisioning`:
+ * `Server`: the server address (https); the worker pulls `api/WorkerProvisioning/Bundle` at start, every `IntervalSeconds` (default 300, 0 = never) and on `POST /provisioning/sync`; an unchanged bundle answers 304.
+ * `Token` or `TokenFile` (`--provisioning-token-file`): the worker's provisioning token, shown once on the team page. Prefer a file (Docker secret) or an environment variable (`Options__Provisioning__Token`).
+ * `BundleFile` (`--provisioning-bundle`): a bundle downloaded from the team page, read when there is no `Server` (offline worker).
+ * `PublicKeys`: PEM public keys (or PEM file paths) of the server's `GET api/WorkerProvisioning/SigningKeys`; bundles must then be signed by one of them. Empty: signatures are not checked (warning at startup).
+ * `ApplyMode`: `Immediate` (default; an encoding already started keeps the template it started with) or `WhenIdle` (waits until no encoding runs, at most `MaxIdleWaitSeconds`; `POST /provisioning/sync` then answers 503 with `Retry-After` while busy).
+
+Keys of the bundle (database key values included) are kept in memory only. HSM keys are references resolved by `PKCS11Library`. Templates and keys loaded another way (`TemplateRepository`, `KeyStore`, management API) are left alone; a bundle is never replaced by an older one. `GET /provisioning` gives the revision applied, the last sync and the last error.
+
 # Use
 By default, the server can be reached on http://localhost:5100/.
 The REST API is documented with an embedded Swagger UI on http://localhost:5100/swagger/.

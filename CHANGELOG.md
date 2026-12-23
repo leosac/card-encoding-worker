@@ -1,4 +1,8 @@
 # Leosac Credential Provisioning Encoding Worker - Changelog
+## Unreleased
+### Added
+- Provisioning from Leosac Credential Provisioning Server (`Options:Provisioning`): templates and keys from the team's signed bundle, pulled with the worker's provisioning token or read from a downloaded file, `POST /provisioning/sync` and `GET /provisioning`. Needs Leosac.CredentialProvisioning.Worker 1.26.0 and the Leosac.CredentialProvisioning packages 1.30.0
+
 ## v1.27.2
 ### Changed
 - Update dependencies
