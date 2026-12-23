@@ -19,6 +19,14 @@ It can be used as a standalone microservice and is maintained/distributed as a c
  * `docker create --name leosac-cew --init -p 80:5100 -v /var/local/lcew/repo:/data/repository /var/local/lcew/appsettings.Production.json:/app/appsettings.Production.json leosac/leosac-card-encoding-worker:snapshot`
  * `docker start leosac-cew`
 
+## On Kubernetes (Helm)
+The chart `charts/cps-encoding-worker` runs a worker provisioned by its team's bundle (see *Provisioning* below). The server's team page (Workers tab, *Run it yourself*, Kubernetes) gives the values to use:
+ * `helm install cps-worker-rfid ./charts/cps-encoding-worker -f values.yaml`
+ * `provisioning.server`, `provisioning.token`, `apiKey` (the one saved on the team page) and `secretKey` (the worker's JWT secret, at least 32 characters) are required, or `existingSecret` naming a secret with the keys `provisioning-token`, `api-key`, `jwt-key` (and `signing-key.pem` with `provisioning.signingKeyInExistingSecret`).
+ * `provisioning.publicKey`: the server's bundle signing key (PEM), to check the bundles.
+ * The server must reach the worker over HTTPS: enable `ingress` (with `ingress.host` and a TLS secret) or put it behind your own proxy, then save that address on the team page.
+ * The pod runs as a non-root user without privileges (`podSecurityContext`, `securityContext`); readers stay on the production clients (`Options__ReaderType` = Remote, the default).
+
 ## Using MSI package (Windows only)
  * Install latest MSI package
  * Start Leosac.EncodingWorker service (Leosac Credential Provisioning Encoding Worker Service)
