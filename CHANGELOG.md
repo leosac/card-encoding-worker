@@ -2,6 +2,7 @@
 ## Unreleased
 ### Added
 - Provisioning from Leosac Credential Provisioning Server (`Options:Provisioning`): templates and keys from the team's signed bundle, pulled with the worker's provisioning token or read from a downloaded file, `POST /provisioning/sync` and `GET /provisioning`. Needs Leosac.CredentialProvisioning.Worker 1.26.0 and the Leosac.CredentialProvisioning packages 1.30.0
+- Each encoding process works with the keys loaded when it starts: keys changed meanwhile (key sync, provisioning bundle) apply to the next process, never halfway through a card
 
 ## v1.27.2
 ### Changed

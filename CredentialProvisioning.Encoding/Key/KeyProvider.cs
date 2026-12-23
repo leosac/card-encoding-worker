@@ -79,6 +79,24 @@ namespace Leosac.CredentialProvisioning.Encoding.Key
         }
 
         /// <summary>
+        /// A copy of the keys loaded now, for one encoding process: keys added, replaced or removed afterwards (key sync, provisioning
+        /// bundle) do not change it, so an encoding never switches keys halfway through a card.
+        /// </summary>
+        /// <returns>A new key provider holding the same keys.</returns>
+        public KeyProvider Snapshot()
+        {
+            lock (Items)
+            {
+                var snapshot = new KeyProvider();
+                foreach (var key in Items)
+                {
+                    snapshot.Items.Add(key);
+                }
+                return snapshot;
+            }
+        }
+
+        /// <summary>
         /// Remove a key from the list.
         /// </summary>
         /// <param name="keyId">The key identifier.</param>

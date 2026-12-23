@@ -24,7 +24,8 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
         protected override CredentialContext<EncodingFragmentTemplateContent> CreateCredentialContext(string templateId, EncodingFragmentTemplateContent template, IList<WorkerCredentialBase> credentials, CredentialFragmentTemplateParameter[]? parameters)
         {
             // The template variant parameters are used to resolve the parameterized properties (eg. "${appAid}")
-            return new EncodingContext() { TemplateId = templateId, TemplateContent = template, Keys = KeyStore, Credentials = [.. credentials], Parameters = parameters };
+            // The process keeps the keys loaded when it starts, like its template: a key changed meanwhile applies to the next process
+            return new EncodingContext() { TemplateId = templateId, TemplateContent = template, Keys = KeyStore.Snapshot(), Credentials = [.. credentials], Parameters = parameters };
         }
 
         protected override CredentialProcess<EncodingFragmentTemplateContent> CreateProcess()

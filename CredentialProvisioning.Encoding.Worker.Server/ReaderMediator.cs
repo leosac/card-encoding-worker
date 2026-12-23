@@ -77,7 +77,7 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                     isoConfig.setSAMType(process.CredentialContext?.TemplateContent?.SAM?.SAMType ?? "SAM_AUTO");
                     if (!string.IsNullOrEmpty(process.CredentialContext?.TemplateContent?.SAM?.UnlockKey?.KeyId))
                     {
-                        var unlockkey = (_worker.KeyStore?.Get(process.CredentialContext.TemplateContent.SAM.UnlockKey)) ?? throw new EncodingException("Cannot resolve the internal unlock key reference.");
+                        var unlockkey = (((process.CredentialContext as EncodingContext)?.Keys ?? _worker.KeyStore)?.Get(process.CredentialContext.TemplateContent.SAM.UnlockKey)) ?? throw new EncodingException("Cannot resolve the internal unlock key reference.");
                         isoConfig.setSAMUnlockKey(unlockkey.CreateKey() as DESFireKey, process.CredentialContext.TemplateContent.SAM.UnlockKeyNo);
                         isoConfig.setUseSAMAuthenticateHost(process.CredentialContext.TemplateContent.SAM.AuthenticationMode == EncodingFragmentTemplateContent.SAMProperties.SAMAuthenticationMode.AuthenticateHost);
                     }

@@ -230,4 +230,25 @@ public sealed class CoreBehaviorTests
     private sealed class TestBufferServiceProperties : EncodingServiceProperties;
 
     private sealed class TestCardContext() : CardContext(null!);
+
+    [TestMethod]
+    public void KeyProvider_Snapshot_IsNotChangedByLaterKeyUpdates()
+    {
+        var kept = Guid.NewGuid();
+        var removed = Guid.NewGuid();
+        var keys = new KeyProvider();
+        keys.Add(new CredentialKey { Id = kept, KeyType = "AES128", KeyStoreType = "database", Value = "00112233445566778899AABBCCDDEEFF" });
+        keys.Add(new CredentialKey { Id = removed, KeyType = "AES128", KeyStoreType = "database", Value = "FFEEDDCCBBAA99887766554433221100" });
+
+        var snapshot = keys.Snapshot();
+        keys.Add(new CredentialKey { Id = kept, KeyType = "AES128", KeyStoreType = "database", Value = "0102030405060708090A0B0C0D0E0F10" });
+        keys.Remove(removed);
+        keys.Add(new CredentialKey { Id = Guid.NewGuid(), KeyType = "AES128", KeyStoreType = "database", Value = "00000000000000000000000000000001" });
+
+        Assert.AreEqual("00112233445566778899AABBCCDDEEFF", snapshot.Get(kept)!.Value, "A key replaced later keeps its value for the running process");
+        Assert.IsNotNull(snapshot.Get(removed), "A key removed later stays for the running process");
+        Assert.AreEqual(2, snapshot.Items.Count);
+        Assert.AreEqual("0102030405060708090A0B0C0D0E0F10", keys.Get(kept)!.Value, "The next process gets the new value");
+        Assert.IsNull(keys.Get(removed));
+    }
 }
