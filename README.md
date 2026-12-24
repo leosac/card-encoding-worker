@@ -58,7 +58,7 @@ A team worker set as *Provisioned by its bundle* (team page, Workers tab) gets i
  * `PublicKeys`: PEM public keys (or PEM file paths) of the server's `GET api/WorkerProvisioning/SigningKeys`; bundles must then be signed by one of them. Empty: signatures are not checked (warning at startup).
  * `ApplyMode`: `Immediate` (default; an encoding already started keeps the template it started with) or `WhenIdle` (waits until no encoding runs, at most `MaxIdleWaitSeconds`; `POST /provisioning/sync` then answers 503 with `Retry-After` while busy).
 
-Keys of the bundle (database key values included) are kept in memory only. HSM keys are references resolved by `PKCS11Library`. Templates and keys loaded another way (`TemplateRepository`, `KeyStore`, management API) are left alone; a bundle is never replaced by an older one. `GET /provisioning` gives the revision applied, the last sync and the last error.
+Keys of the bundle (database key values included) are kept in memory only. HSM keys are references (PKCS#11 key id) resolved by `PKCS11Library` with `PKCS11Password`, on the token labelled `PKCS11TokenLabel` (resolved to its slot at start), else on `PKCS11Slot`, else the first token. `GET /hsm` (API key) checks the HSM in a child process of the worker: token found, PIN accepted, number of secret keys seen; never the PIN. Templates and keys loaded another way (`TemplateRepository`, `KeyStore`, management API) are left alone; a bundle is never replaced by an older one. `GET /provisioning` gives the revision applied, the last sync and the last error.
 
 # Use
 By default, the server can be reached on http://localhost:5100/.

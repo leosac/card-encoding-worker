@@ -30,6 +30,12 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 
         public string? PKCS11Password { get; set; }
 
+        /// <summary>Label of the HSM token to use (resolved to its slot at start); empty: <see cref="PKCS11Slot"/>, else the first token.</summary>
+        public string? PKCS11TokenLabel { get; set; }
+
+        /// <summary>Slot of the HSM token to use, when no label is given.</summary>
+        public ulong? PKCS11Slot { get; set; }
+
         public JwtSettings JWT { get; set; } = new();
 
         public JwtSettings? CompletionJWT { get; set; }

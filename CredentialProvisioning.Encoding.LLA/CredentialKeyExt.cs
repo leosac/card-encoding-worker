@@ -12,6 +12,9 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA
 
         public static string? PKCS11Password { get; set; }
 
+        /// <summary>Slot of the token holding the keys; null: the library's first one.</summary>
+        public static ulong? PKCS11Slot { get; set; }
+
         public static LibLogicalAccess.Key? CreateKey(this CredentialKey k, LLACardContext? cardCtx = null, Key.KeyDiversification? div = null)
         {
             LibLogicalAccess.Key? key = null;
@@ -61,6 +64,11 @@ namespace Leosac.CredentialProvisioning.Encoding.LLA
                 }
                 ks.set_pkcs_shared_object_path(PKCS11Library);
                 ks.set_pkcs_session_password(PKCS11Password);
+                // LibLogicalAccess takes a 32-bit slot id (the PKCS#11 ones in use fit)
+                if (PKCS11Slot is ulong slot && slot <= uint.MaxValue)
+                {
+                    ks.set_slot_id((uint)slot);
+                }
                 llaKey.setKeyStorage(ks);
             }
             else if (key.KeyStoreType == "sam")

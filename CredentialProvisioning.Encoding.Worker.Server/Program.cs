@@ -40,6 +40,12 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 
         static void Main(string[] args)
         {
+            // HSM check in a child process (see HsmCheck): nothing else of the worker starts
+            if (args.Length > 0 && args[0] == HsmCheck.Argument)
+            {
+                Environment.Exit(HsmCheck.RunChild());
+                return;
+            }
             var isService = WindowsServiceHelpers.IsWindowsService();
             var builder = WebApplication.CreateBuilder(args);
 
@@ -134,6 +140,9 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                             break;
                         case "--pkcs11-password":
                             if (i + 1 < args.Length) boundOptions.PKCS11Password = args[++i];
+                            break;
+                        case "--pkcs11-token-label":
+                            if (i + 1 < args.Length) boundOptions.PKCS11TokenLabel = args[++i];
                             break;
                         case "--provisioning-server":
                             if (i + 1 < args.Length) boundOptions.Provisioning.Server = args[++i];
@@ -443,6 +452,22 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
 
             CredentialKeyExt.PKCS11Library = options.PKCS11Library;
             CredentialKeyExt.PKCS11Password = options.PKCS11Password;
+            CredentialKeyExt.PKCS11Slot = options.PKCS11Slot;
+            HsmStatus? hsmStatus = null;
+            if (HsmCheck.IsConfigured(options))
+            {
+                // The token is chosen by its label: its slot number depends on the HSM
+                hsmStatus = HsmCheck.Run(options, TimeSpan.FromSeconds(30));
+                if (hsmStatus.Ok)
+                {
+                    CredentialKeyExt.PKCS11Slot = hsmStatus.SlotId;
+                    app.Logger.LogInformation("HSM token {Label} found in slot {Slot}.", hsmStatus.TokenLabel, hsmStatus.SlotId);
+                }
+                else
+                {
+                    app.Logger.LogWarning("HSM not ready: {Message}", hsmStatus.Message);
+                }
+            }
 
             if (options.EnableSwagger.GetValueOrDefault(true))
             {
@@ -553,6 +578,26 @@ namespace Leosac.CredentialProvisioning.Encoding.Worker.Server
                 .RequireAuthorization()
                 .WithName("GetProvisioningStatus").WithTags("provisioning");
             }
+
+            // State of the HSM (token, PIN accepted), checked again at most every 10 seconds; the slot found is kept for the keys
+            var hsmLock = new object();
+            app.MapGet("/hsm", () =>
+            {
+                lock (hsmLock)
+                {
+                    if (hsmStatus == null || DateTime.UtcNow - hsmStatus.CheckedUtc > TimeSpan.FromSeconds(10))
+                    {
+                        hsmStatus = HsmCheck.Run(options, TimeSpan.FromSeconds(30));
+                        if (hsmStatus.Ok && options.PKCS11Slot == null)
+                        {
+                            CredentialKeyExt.PKCS11Slot = hsmStatus.SlotId;
+                        }
+                    }
+                    return Results.Ok(hsmStatus);
+                }
+            })
+            .RequireAuthorization()
+            .WithName("GetHsmStatus").WithTags("hsm");
 
             app.MapGet("/", () =>
             {
